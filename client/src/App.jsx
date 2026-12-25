@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { predict } from "./api.js";
+import { CITY_PROFILES, ACTIONS } from "./cities.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -57,11 +58,106 @@ function Field({ label, children }) {
   );
 }
 
+
+function CityView() {
+  const [results, setResults] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [whatIf, setWhatIf] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(CITY_PROFILES.map((c) => predict(c.profile))).then((r) => {
+      if (!cancelled) setResults(r);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  async function pick(i) {
+    setSelected(i);
+    setWhatIf(null);
+    const p = CITY_PROFILES[i].profile;
+    const base = results[i].probability;
+
+    const scenarios = [
+      { label: "switch to a Direct booking channel", profile: { ...p, market_segment: "Direct", distribution_channel: "Direct" } },
+      { label: "take a non-refundable deposit", profile: { ...p, deposit_type: "Non Refund" } },
+      { label: "ask for 2 special requests", profile: { ...p, total_of_special_requests: 2 } },
+      { label: "offer parking", profile: { ...p, required_car_parking_spaces: 1 } },
+      { label: "change the customer type to Group", profile: { ...p, customer_type: "Group" } },
+    ];
+    const outs = await Promise.all(scenarios.map((sc) => predict(sc.profile)));
+
+    let best = -1;
+    outs.forEach((o, k) => {
+      if (o.probability < base && (best === -1 || o.probability < outs[best].probability)) best = k;
+    });
+
+    if (best === -1) {
+      setWhatIf({ text: "None of the levers tried here lowered the risk for this profile — send a reconfirmation email and watch the top driver above." });
+    } else {
+      setWhatIf({
+        text: `If you ${scenarios[best].label}, risk goes from ${Math.round(base * 100)}% to ${Math.round(outs[best].probability * 100)}%.`,
+      });
+    }
+  }
+
+  if (!results) return <div className="card"><p className="muted">Scoring the cities…</p></div>;
+
+  const order = results.map((r, i) => ({ i, r })).sort((a, b) => b.r.probability - a.r.probability);
+  const sel = selected !== null ? results[selected] : null;
+
+  return (
+    <>
+      <section className="card">
+        <h2>Your hotels, city by city</h2>
+        <p className="muted small">
+          Each city carries a typical booking mix (lead time, ADR, segment, deposit policy). Click a city to see
+          its cancellation risk and what to do about it. The city profiles are editable assumptions — the model
+          is trained on 119,390 real bookings.
+        </p>
+        <div className="city-grid">
+          {order.map(({ i, r }) => (
+            <button key={CITY_PROFILES[i].city} className={"city-card " + (selected === i ? "on" : "")} onClick={() => pick(i)}>
+              <span className="city-name">{CITY_PROFILES[i].city}</span>
+              <span className="city-state muted small">{CITY_PROFILES[i].state}</span>
+              <span className={"city-pct " + r.risk}>{Math.round(r.probability * 100)}%</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {sel && (
+        <section className="card city-detail">
+          <h2>{CITY_PROFILES[selected].city} — {Math.round(sel.probability * 100)}% cancellation risk</h2>
+          <p className="muted small">{CITY_PROFILES[selected].note}</p>
+          <div className="gauge">
+            <div className="gauge-fill" style={{ width: Math.round(sel.probability * 100) + "%", background: sel.risk === "high" ? "#b3261e" : sel.risk === "medium" ? "#b26a00" : "#0b6b4d" }} />
+          </div>
+          <p className="risk-label">What drives it</p>
+          <ul className="factors">
+            {sel.factors.map((f) => (
+              <li key={f.name}>
+                <span className="fname">{f.name.replace(/_/g, " ")}</span>
+                <span className={"fval " + (f.impact >= 0 ? "up" : "down")}>{f.impact >= 0 ? "▲" : "▼"} {Math.abs(f.impact).toFixed(2)}</span>
+              </li>
+            ))}
+          </ul>
+          {whatIf && <p className="whatif">{whatIf.text}</p>}
+          <p className="muted small">
+            What a hotel owner can do: {ACTIONS[(sel.factors[0]?.name || "").replace(/ /g, "_")] || "Watch the top driver above."}
+          </p>
+        </section>
+      )}
+    </>
+  );
+}
+
 export default function App() {
   const [form, setForm] = useState(DEFAULTS);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState("booking");
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === "number" ? Number(e.target.value) : e.target.value });
 
@@ -97,6 +193,13 @@ export default function App() {
         </p>
       </header>
 
+      <nav className="tabs">
+        <button className={tab === "booking" ? "tab on" : "tab"} onClick={() => setTab("booking")}>Single booking</button>
+        <button className={tab === "cities" ? "tab on" : "tab"} onClick={() => setTab("cities")}>City view — hotel owner</button>
+      </nav>
+
+      {tab === "cities" ? <CityView /> : (
+      <>
       <div className="presets">
         {Object.keys(PRESETS).map((name) => (
           <button key={name} className="chip" onClick={() => applyPreset(name)}>{name}</button>
@@ -208,6 +311,9 @@ export default function App() {
           )}
         </aside>
       </div>
+
+      </>
+      )}
 
       <footer className="footer muted small">Hotel Cancellation Predictor v1.0 · build 2026-12-25 · RandomForest (scikit-learn) · FastAPI · React</footer>
     </div>
