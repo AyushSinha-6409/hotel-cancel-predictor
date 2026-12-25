@@ -39,6 +39,18 @@ reserved_room_type, deposit_type, customer_type
 
 Top features by importance: deposit type, lead time, special requests, previous cancellations, parking spaces.
 
+## App tabs
+
+- **Single booking** — 21-field form, prediction updates live as you type, revenue at risk
+  (probability × ADR × nights), top factors, "Load a real booking" (from the dataset, shows the actual outcome),
+  tooltips on the fields, 4 preset profiles.
+- **City view — hotel owner** — 12 Indian cities with their predicted risk, drivers and a what-if line.
+- **Batch CSV** — upload a bookings CSV: every row scored, expected cancellations, revenue at risk,
+  flag-threshold slider (10–90%), "show only flagged", export CSV. Runs entirely in the browser.
+- **Model card** — accuracy / precision / recall / F1 / ROC-AUC for both models, confusion matrix,
+  top-15 feature importances, risk by arrival month chart.
+- **Dark mode** toggle (saved in localStorage).
+
 ## Project structure
 
 ```

@@ -92,6 +92,12 @@ def health():
     return {"ok": True, "rows": METRICS["rows"], "cancel_rate": METRICS["cancel_rate"]}
 
 
+@app.get("/api/model.json")
+def model_json():
+    """The exported forest + LR coefficients, so the browser can score batches locally."""
+    return MODEL
+
+
 @app.get("/api/model")
 def model_info():
     return {
