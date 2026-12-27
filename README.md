@@ -99,7 +99,7 @@ npm run dev        # http://localhost:5175
 `docs/index.html` is a single-file build that runs the 30-tree forest in the browser.
 Publish with GitHub Pages: **Settings → Pages → Deploy from a branch → `main`, folder `/docs` → Save**
 
-Site: `https://<username>.github.io/hotel-cancel/`
+Site: `https://ayushsinha-6409.github.io/hotel-cancel-predictor/`
 
 ## License
 
